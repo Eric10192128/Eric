@@ -1,0 +1,226 @@
+<template>
+	<view class="login-page">
+		<!-- 标题 -->
+		<view class="title">Fridge Assistant</view>
+		<!-- 冰箱插图（需自行准备图片，放在 static 目录） -->
+		<image src="/static/images/loginfridge.png" mode="widthFix" class="fridge-img" />
+		<!-- 登录表单 -->
+		<u-form :model="loginForm" ref="loginForm" :rules="loginRules" class="form">
+			<!-- 邮箱输入 -->
+			<u-form-item label-width="0" prop="mail">
+				<u-input v-model="loginForm.mail" placeholder="mail address" prefix-icon="email" type="text" />
+			</u-form-item>
+			<!-- 密码输入（支持显示/隐藏） -->
+			<u-form-item label-width="0" prop="password">
+				<u--input v-model="loginForm.password" placeholder="password" prefix-icon="lock"
+					:type="pwdType"></u--input>
+				<u--image :src="pwdType === 'password'
+						    ? '/static/images/pwd_hidden.png'
+						    : '/static/images/pwd_show.png'" style=" position: absolute;width: 48rpx; height: 48rx;right: 20px;"
+					height="48rpx" width="48rpx" hape="circle" @click="togglePwdVisible"></u--image>
+			</u-form-item>
+			<!-- 验证码输入 + 算术验证码提示 -->
+			<u-form-item label-width="0" prop="captcha" class="captcha-item">
+				<!-- <u--image src="/static/images/protect.png"
+					style=" position: absolute;width: 48rpx; height: 48rx;left: 26rpx;" height="30rpx" width="36rpx"
+					hape="circle"></u--image> style="padding-left: 76rpx;"-->
+				<u-input v-model="loginForm.captcha" placeholder="authentic" type="text" />
+				<view class="captcha-code" @click="refreshCaptcha">{{code}}</view>
+			</u-form-item>
+		</u-form>
+
+		<!-- 登录按钮 -->
+		<view class="login-btn">
+			<u-button type="primary" @click="handleLogin">
+				<text>LOGIN</text>
+				<image src="/static/images/reggister.png" mode="widthFix" class="login-img" />
+			</u-button>
+			<!-- <u-icon name="arrow-right" size="20" /> -->
+
+		</view>
+		<!-- 注册提示 -->
+		<view class="register-tip">
+			If you are a new user, please
+			<text class="register-link" @click="goRegister">register</text> first
+		</view>
+	</view>
+</template>
+
+<script>
+	import {
+		login
+	} from '../../common/api.js'
+	export default {
+		data() {
+			return {
+				loginRules: { // 验证规则（必须定义）
+					mail: [{
+							required: true,
+							message: 'Please fill in the email format',
+							trigger: 'blur'
+						},
+						// 其他验证规则...
+					],
+					password: [{
+							required: true,
+							message: 'Please fill in the password',
+							trigger: 'blur'
+						},
+						// 其他验证规则...
+					],
+					captcha: [{
+							required: true,
+							message: 'Please enter the verification code',
+							trigger: 'blur'
+						},
+						{
+							// 自定义验证：两次验证是否一致
+							validator: (rule, value, callback) => {
+								if (value.toUpperCase() != this.code.toUpperCase()) {
+									callback(new Error('验证码不正确'));
+								} else {
+									callback();
+								}
+							},
+							trigger: 'blur'
+						}
+					]
+				},
+				loginForm: {
+					mail: '', // 邮箱
+					password: '', // 密码
+					captcha: '' // 验证码
+				},
+				code: "",
+				pwdType: 'password' // 密码输入框类型（控制显示/隐藏）
+			}
+		},
+		methods: {
+			// 生成随机验证码（含数字、大小写字母）
+			generateCode() {
+				const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+				let code = '';
+				for (let i = 0; i < 4; i++) {
+					code += chars[Math.floor(Math.random() * chars.length)];
+				}
+				return code;
+			},
+			// 刷新验证码
+			refreshCaptcha() {
+				this.code = this.generateCode();
+			},
+			// 切换密码显示/隐藏
+			togglePwdVisible() {
+				debugger;
+				this.pwdType = this.pwdType === 'password' ? 'text' : 'password';
+			},
+			// 登录逻辑（可添加表单验证、接口请求等）
+			handleLogin() {
+				var that = this;
+				this.$refs.loginForm.validate().then(res => {
+					login({
+						loginname: that.loginForm.mail,
+						password: that.loginForm.password
+					}).then(
+						res => {
+							if (res.status == 200) {
+								debugger
+								//设置用户缓存
+								uni.setStorageSync("userName", res.data.user_name)
+								uni.navigateTo({
+									url: '/pages/query/query'
+								});
+							} else {
+								uni.$u.toast(res.msg);
+							}
+						}).catch(err => {})
+				}).catch(errors => {
+					//uni.$u.toast('校验失败')
+				})
+			},
+			// 跳转到注册页
+			goRegister() {
+				uni.navigateTo({
+					url: '/pages/register/register'
+				});
+			}
+		},
+		mounted() {
+			// 初始化生成验证码
+			this.refreshCaptcha();
+		}
+	}
+</script>
+
+<style scoped>
+	.uni-page-head {
+		display: none;
+	}
+
+	.login-page {
+		padding: 20rpx 40rpx;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		background-color: #e6f7ff;
+		/* 浅蓝背景，模拟设计风格 */
+		min-height: 100vh;
+		box-sizing: border-box;
+	}
+
+	.title {
+		font-size: 36rpx;
+		font-weight: bold;
+		color: #1f2f46;
+		margin: 40rpx 0;
+	}
+
+	.fridge-img {
+		width: 240rpx;
+		margin-bottom: 40rpx;
+	}
+
+	.form {
+		width: 100%;
+	}
+
+	/* 验证码项：调整输入框与右侧提示的布局 */
+	.captcha-item {
+		position: relative;
+	}
+
+	.captcha-code {
+		position: absolute;
+		right: 20rpx;
+		top: 50%;
+		transform: translateY(-50%);
+		background-color: #f0f0f0;
+		padding: 10rpx 20rpx;
+		border-radius: 8rpx;
+		font-size: 28rpx;
+	}
+
+	.register-tip {
+		display: block;
+		margin-top: 30rpx;
+		font-size: 24rpx;
+		color: #666;
+	}
+
+	.register-link {
+		color: #2979ff;
+		text-decoration: underline;
+	}
+
+	.login-btn {
+		display: flex;
+		margin-top: 50rpx;
+		width: 80%;
+	}
+
+	.login-img {
+		display: flex;
+		width: 40rpx;
+		margin-left: 40rpx;
+	}
+</style>
